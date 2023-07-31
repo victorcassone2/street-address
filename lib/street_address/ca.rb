@@ -463,7 +463,7 @@ module StreetAddress
           # strip off some punctuation and whitespace
           input.values.each { |string|
             string.strip!
-            string.gsub!(/[^\w\s\-\#\&]/, '')
+            string.gsub!(/[^\p{L}\w\s\-\#\&]/, '')
           }
 
           input['redundant_street_type'] = false
