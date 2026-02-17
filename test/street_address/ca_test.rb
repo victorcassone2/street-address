@@ -607,10 +607,64 @@ class StreetAddressCaTest < MiniTest::Test
 
   def test_comparison
     addr = StreetAddress::CA.parse(ADDRESSES.first[0])
-    assert_equal addr.to_s, "33112 Marshall Rd, V2S 1K5"
+    assert_equal addr.to_s, "33112 Marshall Rd, BC V2S 1K5"
     assert_equal addr, StreetAddress::CA.parse(ADDRESSES.first[0])
     refute_equal addr, StreetAddress::CA.parse(EXPECTED_FAILURES.first)
     refute_equal addr, nil
+  end
+
+  def test_province_inferred_from_postal_code
+    # Province should be inferred from FSA letter when no explicit province is present
+    addr = StreetAddress::CA.parse("33112 Marshall Rd, V2S 1K5")
+    assert_equal "BC", addr.state, "Should infer BC from FSA letter V"
+
+    addr = StreetAddress::CA.parse("123 Main St, T6M 2V6")
+    assert_equal "AB", addr.state, "Should infer AB from FSA letter T"
+
+    addr = StreetAddress::CA.parse("456 Oak Ave, M5V 3L9")
+    assert_equal "ON", addr.state, "Should infer ON from FSA letter M"
+
+    addr = StreetAddress::CA.parse("789 Elm Dr, H2X 1Y4")
+    assert_equal "QC", addr.state, "Should infer QC from FSA letter H"
+  end
+
+  def test_province_inferred_from_partial_postal_code
+    # Province should be inferred even with FSA only (no LDU)
+    addr = StreetAddress::CA.parse("123 Some Rd, T6M")
+    assert_equal "AB", addr.state, "Should infer AB from partial postal code T6M"
+
+    addr = StreetAddress::CA.parse("456 Elm Dr, V5K")
+    assert_equal "BC", addr.state, "Should infer BC from partial postal code V5K"
+  end
+
+  def test_explicit_province_not_overridden_by_postal_code
+    # When province is explicitly provided, FSA should NOT override it
+    addr = StreetAddress::CA.parse("33112 Marshall Rd, Abbotsford, BC V2S 1K5")
+    assert_equal "BC", addr.state, "Explicit province BC should remain BC"
+  end
+
+  def test_nunavut_vs_nwt_fsa_disambiguation
+    # X prefix is shared by NT and NU — full FSA is needed to distinguish
+    addr = StreetAddress::CA.parse("100 Some Rd, X0A 0H0")
+    assert_equal "NU", addr.state, "X0A should infer Nunavut"
+
+    addr = StreetAddress::CA.parse("100 Some Rd, X1A 2N3")
+    assert_equal "NT", addr.state, "X1A should infer Northwest Territories"
+  end
+
+  def test_invalid_fsa_letter_leaves_state_nil
+    # Invalid FSA letter parses but cannot infer province
+    addr = StreetAddress::CA.parse("100 Some Rd, D3A 1B2")
+    assert addr, "Should still parse the address"
+    assert_nil addr.state, "Invalid FSA letter D should leave state nil"
+  end
+
+  def test_word_boundary_prevents_substring_province_match
+    # The \b fix ensures province codes don't match as substrings of other words
+    assert_nil StreetAddress::CA.state_regexp.match("CABIN"),
+      "AB should not match within CABIN"
+    assert StreetAddress::CA.state_regexp.match("AB"),
+      "Standalone AB should match"
   end
 
   def compare_expected_to_actual_hash(expected, actual, address)

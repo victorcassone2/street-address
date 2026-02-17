@@ -49,4 +49,13 @@ class StreetAddressTest < MiniTest::Test
     end
 
   end
+
+  def test_state_inference_through_dispatcher
+    # State inference should work through StreetAddress.parse (top-level dispatcher)
+    addr = StreetAddress.parse("233 S Wacker Dr 60606")
+    assert_equal "IL", addr.state, "US state should be inferred from ZIP via dispatcher"
+
+    addr = StreetAddress.parse("33112 Marshall Rd, V2S 1K5")
+    assert_equal "BC", addr.state, "CA province should be inferred from FSA via dispatcher"
+  end
 end

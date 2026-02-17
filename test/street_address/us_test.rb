@@ -416,7 +416,7 @@ class StreetAddressUsTest < MiniTest::Test
       :number => "233",
       :postal_code => "60606",
       :prefix => "S",
-      :state => nil,
+      :state => "IL",
       :street => "Wacker",
       :street_type => "Dr",
       :unit => "42",
@@ -429,7 +429,7 @@ class StreetAddressUsTest < MiniTest::Test
       :number => "233",
       :postal_code => "60606",
       :prefix => "S",
-      :state => nil,
+      :state => "IL",
       :street => "Wacker",
       :street_type => "Dr",
       :unit => "42",
@@ -610,10 +610,65 @@ class StreetAddressUsTest < MiniTest::Test
 
   def test_comparison
     addr = StreetAddress::US.parse(ADDRESSES.first[0])
-    assert_equal addr, "1005 Gravenstein Hwy, 95472"
+    assert_equal addr, "1005 Gravenstein Hwy, CA 95472"
     assert_equal addr, StreetAddress::US.parse(ADDRESSES.first[0])
     refute_equal addr, StreetAddress::US.parse(EXPECTED_FAILURES.first)
     refute_equal addr, nil
+  end
+
+  def test_state_inferred_from_zip
+    # State should be inferred from ZIP when no explicit state is present
+    addr = StreetAddress::US.parse("233 S Wacker Dr 60606")
+    assert_equal "IL", addr.state, "Should infer IL from ZIP 60606"
+
+    addr = StreetAddress::US.parse("1005 Gravenstein Hwy 95472")
+    assert_equal "CA", addr.state, "Should infer CA from ZIP 95472"
+
+    addr = StreetAddress::US.parse("123 Main St 10001")
+    assert_equal "NY", addr.state, "Should infer NY from ZIP 10001"
+
+    addr = StreetAddress::US.parse("456 Oak Ave 33101")
+    assert_equal "FL", addr.state, "Should infer FL from ZIP 33101"
+  end
+
+  def test_state_inferred_from_zip_plus_4
+    # ZIP+4 format should also infer state
+    addr = StreetAddress::US.parse("233 S Wacker Dr 60606-6306")
+    assert_equal "IL", addr.state, "Should infer IL from ZIP+4 60606-6306"
+
+    addr = StreetAddress::US.parse("233 S Wacker Dr 606066306")
+    assert_equal "IL", addr.state, "Should infer IL from ZIP+4 without hyphen"
+  end
+
+  def test_explicit_state_not_overridden_by_zip
+    # When state is explicitly provided, ZIP should NOT override it
+    # (even if ZIP disagrees, trust the user-provided state)
+    addr = StreetAddress::US.parse("1234 COUNTY HWY 60E, Town, CO 12345")
+    assert_equal "CO", addr.state, "Explicit state CO should not be overridden by ZIP"
+  end
+
+  def test_unassigned_zip_prefix_leaves_state_nil
+    # ZIP prefix with no mapping should not crash or set a state
+    addr = StreetAddress::US.parse("123 Main St 00300")
+    assert_nil addr.state, "Unassigned ZIP prefix should leave state nil"
+  end
+
+  def test_word_boundary_prevents_substring_state_match
+    # The \b fix ensures state codes don't match as substrings of other words.
+    # Without the fix, "IN" (Indiana) had no word boundary and could match
+    # within words like "MAIN". Test the state_regexp directly.
+    assert_nil StreetAddress::US.state_regexp.match("MAIN"),
+      "IN should not match within MAIN"
+    assert_nil StreetAddress::US.state_regexp.match("CORAL"),
+      "OR should not match within CORAL"
+    assert_nil StreetAddress::US.state_regexp.match("THERMAL"),
+      "AL should not match within THERMAL"
+
+    # Standalone codes should still match
+    assert StreetAddress::US.state_regexp.match("IN"),
+      "Standalone IN should match"
+    assert StreetAddress::US.state_regexp.match("OR"),
+      "Standalone OR should match"
   end
 
   def compare_expected_to_actual_hash(expected, actual, address)

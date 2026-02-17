@@ -5,19 +5,19 @@ class AddressTest < MiniTest::Test
   ADDRESSES = {
     "1005 Gravenstein Hwy 95472" => {
       :line1 => "1005 Gravenstein Hwy",
-      :line2 => "95472"
+      :line2 => "CA 95472"
     },
     "1005 Gravenstein Hwy, 95472" => {
       :line1 => "1005 Gravenstein Hwy",
-      :line2 => "95472"
+      :line2 => "CA 95472"
     },
     "1005 Gravenstein Hwy N, 95472" => {
       :line1 => "1005 Gravenstein Hwy N",
-      :line2 => "95472"
+      :line2 => "CA 95472"
     },
     "1005 Gravenstein Highway North, 95472" => {
       :line1 => "1005 Gravenstein Hwy N",
-      :line2 => "95472"
+      :line2 => "CA 95472"
     },
     "1005 N Gravenstein Highway, Sebastopol, CA" => {
       :line1 => "1005 N Gravenstein Hwy",
@@ -178,11 +178,11 @@ class AddressTest < MiniTest::Test
   INFORMAL_ADDRESSES = {
     "#42 233 S Wacker Dr 60606" => {
       :line1 => "233 S Wacker Dr # 42",
-      :line2 => "60606"
+      :line2 => "IL 60606"
     },
     "Apt. 42, 233 S Wacker Dr 60606" => {
       :line1 => "233 S Wacker Dr Apt 42",
-      :line2 => "60606"
+      :line2 => "IL 60606"
     },
     "2730 S Veitch St #207" => {
       :line1 => "2730 S Veitch St # 207",
@@ -194,7 +194,7 @@ class AddressTest < MiniTest::Test
     },
     "233 S Wacker Dr lobby 60606" => {
       :line1 => "233 S Wacker Dr Lobby",
-      :line2 => "60606"
+      :line2 => "IL 60606"
     },
     #FIXME
     # "(233 S Wacker Dr lobby 60606)" => {

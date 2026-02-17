@@ -191,6 +191,30 @@ module StreetAddress
 
     STATE_NAMES = STATE_CODES.invert
 
+    # FSA (Forward Sortation Area) first letter to province code mapping.
+    # Used to infer province from postal code.
+    FSA_PROVINCE = {
+      "A" => "NL",
+      "B" => "NS",
+      "C" => "PE",
+      "E" => "NB",
+      "G" => "QC", "H" => "QC", "J" => "QC",
+      "K" => "ON", "L" => "ON", "M" => "ON", "N" => "ON", "P" => "ON",
+      "R" => "MB",
+      "S" => "SK",
+      "T" => "AB",
+      "V" => "BC",
+      "Y" => "YT",
+    }.freeze
+
+    # Full 3-character FSA lookup for the X prefix, which is shared by
+    # Northwest Territories and Nunavut.
+    FSA_PROVINCE_X = {
+      "X0A" => "NU", "X0B" => "NU", "X0C" => "NU",
+      "X0E" => "NT", "X0G" => "NT",
+      "X1A" => "NT",
+    }.freeze
+
     NORMALIZE_MAP = {
       'prefix'  => DIRECTIONAL,
       'prefix1' => DIRECTIONAL,
@@ -239,7 +263,7 @@ module StreetAddress
     self.street_type_regexp = Regexp.new(STREET_TYPES_LIST.keys.join("|"), Regexp::IGNORECASE)
     self.fraction_regexp = /\d+\/\d+/
     self.state_regexp = Regexp.new(
-      '\b' + STATE_CODES.flatten.map{ |code| Regexp.quote(code) }.join("|") + '\b',
+      '\b(?:' + STATE_CODES.flatten.map{ |code| Regexp.quote(code) }.join("|") + ')\b',
       Regexp::IGNORECASE
     )
     self.direct_regexp = Regexp.new(
@@ -501,6 +525,15 @@ module StreetAddress
           if input['FSA']
             fsa = input.delete('FSA'); ldu = input.delete('LDU')
             input['postal_code'] = [fsa, ldu].compact.join(' ')
+          end
+
+          # Infer province from postal code FSA when province is missing
+          if input['state'].nil? && input['postal_code'] && !input['postal_code'].empty?
+            fsa = input['postal_code'][0..2].upcase
+            # Use full 3-char FSA for X prefix (shared by NT and NU)
+            fsa_province = FSA_PROVINCE_X[fsa] if fsa[0] == "X"
+            fsa_province ||= FSA_PROVINCE[fsa[0]]
+            input['state'] = fsa_province if fsa_province
           end
 
           %w(street street_type street2 street_type2 city unit_prefix).each do |k|
